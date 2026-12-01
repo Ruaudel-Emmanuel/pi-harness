@@ -22,6 +22,44 @@ sous-agents. Le modèle ne fait que prédire des tokens ; tout le reste, c'est i
 | 8 | Contexte géré | `harness/context.py` | compaction : vieux messages résumés par le modèle |
 | 9 | Sous-agents | `harness/subagents.py` | contexte isolé, seule la conclusion remonte |
 
+## Architecture (flux d'un tour)
+
+```mermaid
+flowchart TD
+    U([Utilisateur]) --> REPL[harness.py — REPL / --ask]
+    REPL --> AG[harness/agent.py — boucle de l'agent]
+    AG --> CTX[harness/context.py — system + rappels AGENTS.md + historique]
+    CTX --> MDL[harness/model.py — API Mistral]
+    MDL -->|tool_calls| AG
+    AG --> REG[harness/tools.py — ToolRegistry.execute]
+    REG --> PRE{Hooks pre_tool}
+    PRE -->|blocked| MDL
+    PRE --> GR[harness/guardrails.py — whitelist, chemins, budget, confirmation]
+    GR -->|rejet| MDL
+    GR --> EX[exécution outil subprocess sans shell]
+    EX --> POST[Hooks post_tool / on_error — log + Telegram]
+    POST --> MDL
+    MDL -->|texte final| AG
+    AG --> CONV[harness/conversation.py — persistance JSON]
+    AG --> CMP{contexte trop grand ?}
+    CMP -->|oui| SUM[résumé par modèle rapide — context.py]
+    CMP -->|non| U
+    SUM --> U
+    SUB[harness/subagents.py — contexte isolé] -.-> AG
+```
+
+## Tests
+
+100 % stdlib (`unittest`), aucun appel réseau, aucune dépendance :
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Les tests couvrent les gardes-fous (whitelist, injection shell, chemins bloqués,
+budget d'outils), la persistance des conversations, la compaction de contexte
+et le registre d'outils (hooks, gestion d'erreurs).
+
 ## Installation sur le VPS
 
 ```bash
