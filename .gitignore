@@ -1,4 +1,8 @@
+# Secrets — JAMAIS commités
+.pi-harness.env
+*.env
+.env
+
+# Python
 __pycache__/
 *.pyc
-.env
-.pi-harness.env

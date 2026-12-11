@@ -18,3 +18,23 @@ Modifie-le pour donner à l'agent des règles ou des connaissances persistantes.
   .bak avant, et signaler le rollback à l'utilisateur.
 - Les secrets vivent dans les .env du serveur : ne jamais les afficher en entier.
 - Après une action destructive, toujours vérifier l'état du service concerné.
+
+Lire /home/ubuntu/MEMOIRE-AGENT.md en début de session, l'enrichir en fin de session.
+
+
+Règle : hébergement des fronts — JAMAIS sur le VPS 
+
+Statut : règle durable, non négociable.
+Pour tout nouveau projet (créé après le 04/11/2026), l'interface/front ne doit pas être hébergée sur le VPS rennesdev.fr. Le VPS reste réservé aux backends, bases de données et services d'infrastructure.
+Ce que tu dois faire
+Défaut systématique : tout front statique (HTML/CSS/JS, build Vite/Astro/Next export, etc.) va sur Cloudflare Pages (ou à défaut Netlify/Infomaniak hosting). Le domaine ou sous-domaine pointe vers cet hébergement externe via DNS Cloudflare.
+Annonce obligatoire : avant de créer tout nouveau site/front, déclare dans ta réponse où tu comptes l'héberger. Si tu envisages le VPS, tu dois le signaler explicitement et proposer l'alternative externe — jamais déployer un front sur le VPS de ta propre initiative.
+Fronts existants : les sites déjà servis par le VPS (agent, fichiers, n8n, photo, www, surveillance) ne sont PAS concernés. Ne les migre pas sans ordre explicite d'Emmanuel.
+APIs et backends : restent sur le VPS comme aujourd'hui. Un front externe peut bien sûr appeler un backend VPS (via son sous-domaine proxifié Cloudflare).
+Pourquoi
+Le VPS (4 vCores / 8 Go / 75 Go) est un point de défaillance unique déjà chargé (n8n, PostgreSQL, services). Chaque front ajouté aggrave le risque mutualisé de panne et la contention disque/RAM. Un front statique coûte 0 ressource sur Cloudflare Pages.
+Exception
+Un front peut être temporairement servi par le VPS uniquement si Emmanuel le demande explicitement dans l'ordre du projet (ex. test rapide). Dans ce cas, le mentionner dans ETAT-VPS.md avec la mention « à migrer ».
+
+
+

@@ -4,9 +4,12 @@ Le harness charge automatiquement ~/.pi-harness.env au démarrage (format
 KEY=VALUE, lignes `export` acceptées) : plus besoin de sourcer le fichier
 manuellement — les variables déjà présentes dans l'environnement ne sont
 jamais écrasées.
+
+PATCH 11/12/2026 : ajout des variables des outils query_db et n8n_api (CDC §3.4/§4.4).
 """
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 def load_env_file(path: Path) -> None:
@@ -101,6 +104,23 @@ class Config:
 
         # --- Divers ---
         self.request_timeout: int = int(os.environ.get("HARNESS_TIMEOUT", "120"))
+
+        # --- Outils query_db / n8n_api (PATCH 11/12/2026, CDC §3.4 + §4.4) ---
+        self.db_container: str = os.environ.get("HARNESS_DB_CONTAINER", "n8n_db")
+        self.db_user: str = os.environ.get("HARNESS_DB_USER", "n8n")
+        self.db_name: str = os.environ.get("HARNESS_DB_NAME", "n8n")
+        self.db_sudo: bool = os.environ.get("HARNESS_DB_SUDO", "1") == "1"
+        self.n8n_api_url: str = os.environ.get(
+            "HARNESS_N8N_API_URL", "http://127.0.0.1:5678/api/v1"
+        )
+        self.n8n_api_key: str = os.environ.get("HARNESS_N8N_API_KEY", "")
+        # L'API n8n visée doit rester strictement locale.
+        _host = urlparse(self.n8n_api_url).hostname or ""
+        if _host not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError(
+                "HARNESS_N8N_API_URL doit pointer vers 127.0.0.1/localhost, "
+                f"pas {self.n8n_api_url!r}"
+            )
 
         for d in (self.home, self.conversations_dir):
             d.mkdir(parents=True, exist_ok=True)

@@ -3,10 +3,13 @@
 Côté API Mistral, un outil = un schéma JSON annoncé au modèle. Côté
 harness, un outil = une fonction Python. Le modèle choisit, le harness
 exécute — JAMAIS l'inverse : le modèle ne touche pas au VPS directement.
+
+PATCH 11/12/2026 : enregistrement des outils query_db et n8n_api (read-only).
 """
 import subprocess
 from typing import Any, Callable
 
+from . import n8n_api, query_db
 from .config import Config
 from .guardrails import Guardrails
 from .hooks import Hooks
@@ -131,6 +134,47 @@ class ToolRegistry:
             "accomplie et que la réponse finale est écrite.",
             {"type": "object", "properties": {}, "required": []},
             self._tool_end_turn,
+        )
+        # --- PATCH 11/12/2026 : outils read-only d'accès à n8n ---
+        self.register(
+            "query_db",
+            "Requête SQL STRICTEMENT READ-ONLY sur la base Postgres de n8n "
+            "(via docker exec psql encapsulé, sans mot de passe). Un seul "
+            "statement SELECT/WITH/EXPLAIN. Tables credentials_entity, user, "
+            "auth_identity, session bloquées.",
+            {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Requête SQL read-only, ex: "
+                        "SELECT id, name, active FROM workflow_entity ORDER BY name",
+                    }
+                },
+                "required": ["query"],
+            },
+            lambda args: query_db.run_query(self.cfg, args["query"]),
+        )
+        self.register(
+            "n8n_api",
+            "GET read-only sur l'API REST locale de n8n (127.0.0.1:5678/api/v1). "
+            "Endpoints /credentials, /users, /settings, /audit bloqués. "
+            "La clé API est lue depuis la config du harness, jamais passée ici.",
+            {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Chemin API commençant par /, ex: /workflows, /executions",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Limite de résultats (défaut 100, max 1000)",
+                    },
+                },
+                "required": ["path"],
+            },
+            lambda args: n8n_api.run_get(self.cfg, args["path"], args.get("limit")),
         )
         self._turn_done = False
 
