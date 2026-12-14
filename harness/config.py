@@ -122,5 +122,9 @@ class Config:
                 f"pas {self.n8n_api_url!r}"
             )
 
+        # --- Bibliothèque UI locale (agent gestionnaire UI, 14/12/2026) ---
+        self.ui_lab_dir: str = os.environ.get("HARNESS_UI_LAB_DIR", "/home/ubuntu/ui-lab")
+        self.web_get_allowed_hosts: str = os.environ.get("HARNESS_WEB_GET_ALLOWED_HOSTS", "")
+
         for d in (self.home, self.conversations_dir):
             d.mkdir(parents=True, exist_ok=True)

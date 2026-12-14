@@ -38,3 +38,14 @@ Un front peut être temporairement servi par le VPS uniquement si Emmanuel le de
 
 
 
+
+## Agent gestionnaire UI (ui-lab)
+
+- Toute tâche UI (mot-clé : UI, interface, design, front, css, composant, thème) suit
+  `/home/ubuntu/ui-lab/AGENTS-UI.md` : ui_search d'abord, web_get/sources ensuite,
+  copier-adapter en vanilla (zéro build), proposition dans `ui-lab/staging/<site>/`,
+  jamais d'écriture directe dans un dossier live de site.
+- Déploiement d'une UI = ordre SÉPARÉ supervisé : .bak avant, sudo explicité dans l'ordre,
+  vérifs HTTP brutes après (ss, curl codes, systemctl status), rollback .bak si échec,
+  branche dédiée + PR (jamais main).
+- Auto-documenter chaque composant maison dans `ui-lab/components/` + `index.json`.

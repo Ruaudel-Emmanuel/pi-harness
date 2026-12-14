@@ -9,7 +9,7 @@ PATCH 11/12/2026 : enregistrement des outils query_db et n8n_api (read-only).
 import subprocess
 from typing import Any, Callable
 
-from . import n8n_api, query_db
+from . import n8n_api, query_db, ui_search as _ui_search_mod, web_get as _web_get_mod
 from .config import Config
 from .guardrails import Guardrails
 from .hooks import Hooks
@@ -176,7 +176,50 @@ class ToolRegistry:
             },
             lambda args: n8n_api.run_get(self.cfg, args["path"], args.get("limit")),
         )
+        # --- Outils ui_search / web_get (agent gestionnaire UI, 14/12/2026) ---
+        self.register(
+            "ui_search",
+            "Recherche plein texte dans la bibliothèque UI locale "
+            "(/home/ubuntu/ui-lab/index.json). Retourne les composants/blocs/thèmes "
+            "avec leurs fichiers. Read-only. Toujours commencer une tâche UI par ici.",
+            {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "mots-clés, ex: 'lecteur audio sombre'"},
+                    "category": {"type": "string", "description": "filtre optionnel (audio, form, nav, theme...)"},
+                    "limit": {"type": "integer", "description": "max résultats (défaut 10)"},
+                },
+                "required": ["query"],
+            },
+            self._tool_ui_search,
+        )
+        self.register(
+            "web_get",
+            "GET https read-only sur une whitelist de domaines UI (uiverse.io, ui.shadcn.com, "
+            "ui.aceternity.com, ui-skills.com, fluidfunctionalism.com, github.com, "
+            "raw.githubusercontent.com). Texte uniquement, tronqué à 4000 car. "
+            "Pour aller chercher de nouveaux exemples à intégrer dans ui-lab.",
+            {
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string", "description": "https://... domaine whitelisté"},
+                    "truncate": {"type": "integer", "description": "taille max retour (défaut 4000)"},
+                },
+                "required": ["url"],
+            },
+            self._tool_web_get,
+        )
         self._turn_done = False
+
+    def _tool_ui_search(self, args: dict[str, Any]) -> str:
+        return _ui_search_mod.run(
+            query=args.get("query", ""),
+            category=args.get("category"),
+            limit=int(args.get("limit", 10)),
+        )
+
+    def _tool_web_get(self, args: dict[str, Any]) -> str:
+        return _web_get_mod.run(url=args.get("url", ""), truncate=int(args.get("truncate", 4000)))
 
     def _tool_execute_command(self, args: dict[str, Any]) -> str:
         argv = Guardrails.parse_argv(args["command"])
