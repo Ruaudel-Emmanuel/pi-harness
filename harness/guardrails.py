@@ -2,7 +2,7 @@
 
 Chaque appel d'outil traverse cette couche AVANT exécution :
   - whitelist de commandes (préfixe exact, arguments shell-safe) ;
-  - chemins bloqués (.env, clés SSH, shadow...) en lecture ET écriture ;
+  - chemins bloqués (.env, clés SSH, shadow, .ui-token, .setup-token...) en lecture ET écriture ;
   - confirmation interactive pour les commandes destructives ;
   - plafond d'appels d'outils par tour (anti-boucle infinie).
 """

@@ -79,7 +79,7 @@ class Config:
             for p in os.environ.get(
                 "HARNESS_BLOCKED_PATHS",
                 ".env,id_rsa,id_ed25519,shadow,sudoers,authorized_keys,"
-                "known_hosts,.git-credentials,.ssh,.gnupg",
+                "known_hosts,.git-credentials,.ssh,.gnupg,.ui-token,.setup-token",
             ).split(",")
             if p.strip()
         ]
