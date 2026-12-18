@@ -49,3 +49,17 @@ Un front peut être temporairement servi par le VPS uniquement si Emmanuel le de
   vérifs HTTP brutes après (ss, curl codes, systemctl status), rollback .bak si échec,
   branche dédiée + PR (jamais main).
 - Auto-documenter chaque composant maison dans `ui-lab/components/` + `index.json`.
+
+
+## Routage des modèles (18/12/2026) — toujours 100 % API Mistral
+
+- Jamais d'autre fournisseur que l'API Mistral (api.mistral.ai, ou api.eu.mistral.ai
+  pour la résidence UE, +10 %). HARNESS_STRICT_MISTRAL=1 bloque tout autre endpoint
+  au démarrage (plan de secours OpenRouter uniquement sur ordre explicite d'Emmanuel).
+- Chaque ordre reçu en --ask est routé automatiquement vers un profil :
+  nano-low (mistral-5-0-nano @ low) pour les tâches courtes du quotidien,
+  flash-low (mistral-5-0-flash @ low) par défaut,
+  flash-high (mistral-5-0-flash @ high) pour diagnostic/audit/recherche/code,
+  flash-max (@ max) réservé aux demandes explicites.
+- La compaction de contexte reste TOUJOURS sur HARNESS_SUMMARY_MODEL (petit modèle).
+- Ne jamais proposer OpenRouter ou un modèle non-Mistral dans un ordre.
