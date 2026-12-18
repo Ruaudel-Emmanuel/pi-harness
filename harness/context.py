@@ -126,7 +126,7 @@ def compact_if_needed(
                 ),
             }
         ],
-        temperature=0.0,
+        temperature=0.0 if not getattr(model, "effort", None) else None,
     )
     summary_text = summary.get("content") or "(résumé indisponible)"
     conv.messages.insert(
