@@ -41,7 +41,9 @@ class MistralModel:
     fournisseur = réécrire ce fichier uniquement.
     """
 
-    def __init__(self, cfg: Config, model: str | None = None) -> None:
+    def __init__(
+        self, cfg: Config, model: str | None = None, effort: str | None = None
+    ) -> None:
         if not cfg.api_key:
             raise ModelError(
                 "MISTRAL_API_KEY absente. Exportez-la dans votre environnement "
@@ -49,6 +51,15 @@ class MistralModel:
             )
         self.cfg = cfg
         self.model = model or cfg.model
+        # reasoning_effort : envoyé uniquement si le modèle le supporte
+        # (évite les erreurs 400 sur les modèles qui ne l'acceptent pas).
+        self.effort = effort
+
+    def _supports_reasoning_effort(self) -> bool:
+        """Délégué au routing (prefixes configurables via HARNESS_REASONING_MODEL_PREFIXES)."""
+        from .routing import supports_reasoning
+
+        return supports_reasoning(self.model, self.cfg)
 
     def chat(
         self,
@@ -65,6 +76,8 @@ class MistralModel:
             "messages": messages,
             "temperature": self.cfg.temperature if temperature is None else temperature,
         }
+        if self.effort and self._supports_reasoning_effort():
+            payload["reasoning_effort"] = self.effort
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"

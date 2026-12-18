@@ -104,6 +104,18 @@ def main() -> int:
     cfg = Config()
     if args.model:
         cfg.model = args.model
+
+    # Routage automatique (18/12/2026) : un --ask sans --model explicite est
+    # routé vers un profil Mistral selon la tâche (règles puis LLM routeur).
+    routing_info = None
+    if args.ask and not args.model and cfg.routing == "auto":
+        from harness.routing import route_task
+
+        routed_model, routed_effort, profile, source = route_task(cfg, args.ask)
+        cfg.model = routed_model
+        cfg.reasoning_effort = routed_effort or ""
+        routing_info = (profile, source, routed_model, routed_effort)
+
     if not cfg.api_key:
         print(
             "❌ MISTRAL_API_KEY absente. Ajoutez-la dans ~/.bashrc ou un .env "
@@ -125,6 +137,9 @@ def main() -> int:
         agent.guardrails.confirm_fn = lambda prompt: "y"
 
     if args.ask:
+        if routing_info:
+            profile, source, m, effort = routing_info
+            print(f"🧭 routage auto ({source}) : profil {profile} -> {m} @ {effort or 'defaut'}")
         print(agent.run_turn(args.ask))
         return 0
 

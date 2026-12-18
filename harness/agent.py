@@ -92,7 +92,10 @@ class Agent:
         self.tools.reset_turn()
 
         # Étape 8 : compaction éventuelle AVANT d'envoyer le contexte.
-        compact_if_needed(self.cfg, conv, self.model)
+        # La compaction utilise TOUJOURS le petit modèle (HARNESS_SUMMARY_MODEL),
+        # jamais le modèle principal — sinon chaque compaction coûterait cher.
+        summary_model = MistralModel(self.cfg, model=self.cfg.summary_model)
+        compact_if_needed(self.cfg, conv, summary_model)
 
         while True:
             messages = build_context_messages(self.cfg, conv)

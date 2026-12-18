@@ -40,11 +40,58 @@ class Config:
         self.api_url: str = os.environ.get(
             "MISTRAL_API_URL", "https://api.mistral.ai/v1/chat/completions"
         )
-        self.model: str = os.environ.get("HARNESS_MODEL", "mistral-small-latest")
+        self.model: str = os.environ.get("HARNESS_MODEL", "mistral-5-0-flash")
         self.summary_model: str = os.environ.get(
-            "HARNESS_SUMMARY_MODEL", "open-mistral-nemo"
+            "HARNESS_SUMMARY_MODEL", "mistral-5-0-nano"
         )
         self.temperature: float = float(os.environ.get("HARNESS_TEMPERATURE", "0.2"))
+
+        # --- Routage automatique des modèles (18/12/2026) ---
+        # auto = règles déterministes -> routeur LLM nano -> fallback flash-low.
+        # off  = désactive le routage (utilise HARNESS_MODEL tel quel).
+        self.routing: str = os.environ.get("HARNESS_ROUTING", "auto")
+        # Modèle utilisé comme routeur LLM (niveau 2 du routage).
+        self.router_model: str = os.environ.get(
+            "HARNESS_ROUTER_MODEL", "mistral-5-0-nano"
+        )
+        # Effort de raisonnement par défaut pour --model explicite.
+        self.reasoning_effort: str = os.environ.get("HARNESS_REASONING_EFFORT", "")
+        # Préfixes de modèles supportant reasoning_effort.
+        self.reasoning_model_prefixes: tuple[str, ...] = tuple(
+            p.strip()
+            for p in os.environ.get(
+                "HARNESS_REASONING_MODEL_PREFIXES", "mistral-5,mistral-large,magistral"
+            ).split(",")
+            if p.strip()
+        )
+        # Strict Mistral : ON par défaut. Bloque tout endpoint non-Mistral.
+        self.strict_mistral: bool = os.environ.get("HARNESS_STRICT_MISTRAL", "1") == "1"
+        # Escape hatch explicite (plan de secours OpenRouter, sur ordre d'Emmanuel).
+        self.allow_non_mistral_url: bool = (
+            os.environ.get("HARNESS_ALLOW_NON_MISTRAL_URL", "0") == "1"
+        )
+
+        # Validation stricte : si HARNESS_STRICT_MISTRAL=1, l'URL doit pointer
+        # vers *.mistral.ai et le modèle doit être un modèle Mistral.
+        if self.strict_mistral:
+            from .routing import is_mistral_model_name
+
+            _api_host = urlparse(self.api_url).hostname or ""
+            if not (
+                _api_host == "api.mistral.ai"
+                or _api_host == "api.eu.mistral.ai"
+                or _api_host.endswith(".mistral.ai")
+            ) and not self.allow_non_mistral_url:
+                raise ValueError(
+                    "HARNESS_STRICT_MISTRAL=1 : MISTRAL_API_URL doit pointer vers "
+                    f"*.mistral.ai (api.mistral.ai ou api.eu.mistral.ai), pas {_api_host!r}. "
+                    "Plan de secours : HARNESS_STRICT_MISTRAL=0 + HARNESS_ALLOW_NON_MISTRAL_URL=1."
+                )
+            if not is_mistral_model_name(self.model):
+                raise ValueError(
+                    f"HARNESS_STRICT_MISTRAL=1 : le modèle {self.model!r} n'est pas un "
+                    "modèle Mistral. Choisissez un modèle mistral-*."
+                )
 
         # --- Espace de travail du harness ---
         base = Path(os.environ.get("HARNESS_HOME", str(Path.home() / ".pi-harness")))
@@ -128,3 +175,14 @@ class Config:
 
         for d in (self.home, self.conversations_dir):
             d.mkdir(parents=True, exist_ok=True)
+
+        # Le summary_model doit aussi être un modèle Mistral en mode strict
+        # (compaction TOUJOURS sur le petit modèle, jamais sur Flash en principal).
+        if self.strict_mistral:
+            from .routing import is_mistral_model_name
+
+            if not is_mistral_model_name(self.summary_model):
+                raise ValueError(
+                    f"HARNESS_STRICT_MISTRAL=1 : HARNESS_SUMMARY_MODEL {self.summary_model!r} "
+                    "n'est pas un modèle Mistral."
+                )
