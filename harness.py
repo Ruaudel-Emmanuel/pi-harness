@@ -16,6 +16,7 @@ import sys
 from harness.agent import Agent
 from harness.config import Config
 from harness.conversation import Conversation
+from harness.model import MistralModel
 
 STYLES = {
     "dim": "\033[2m",
@@ -108,6 +109,7 @@ def main() -> int:
     # Routage automatique (18/12/2026) : un --ask sans --model explicite est
     # routé vers un profil Mistral selon la tâche (règles puis LLM routeur).
     routing_info = None
+    routed = None
     if args.ask and not args.model and cfg.routing == "auto":
         from harness.routing import route_task
 
@@ -115,6 +117,7 @@ def main() -> int:
         cfg.model = routed_model
         cfg.reasoning_effort = routed_effort or ""
         routing_info = (profile, source, routed_model, routed_effort)
+        routed = (routed_model, routed_effort)
 
     if not cfg.api_key:
         print(
@@ -132,6 +135,9 @@ def main() -> int:
 
     conv = Conversation(cfg, conversation_id=args.resume) if args.resume else None
     agent = Agent(cfg, conversation=conv)
+    if routed:
+        # Applique le profil routé (modèle + effort) au modèle de l'agent.
+        agent.model = MistralModel(cfg, model=routed[0], effort=routed[1] or None)
     if args.yes:
         # Opt-in explicite : les confirmations des gardes-fous passent en auto.
         agent.guardrails.confirm_fn = lambda prompt: "y"

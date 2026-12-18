@@ -74,10 +74,15 @@ class MistralModel:
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "temperature": self.cfg.temperature if temperature is None else temperature,
         }
+        # reasoning_effort contrôle la température sur les modèles Mistral 5 :
+        # on ne passe temperature que si aucun effort n'est demandé (sinon 400).
         if self.effort and self._supports_reasoning_effort():
             payload["reasoning_effort"] = self.effort
+        else:
+            payload["temperature"] = (
+                self.cfg.temperature if temperature is None else temperature
+            )
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"

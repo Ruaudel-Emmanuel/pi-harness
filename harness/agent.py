@@ -94,7 +94,9 @@ class Agent:
         # Étape 8 : compaction éventuelle AVANT d'envoyer le contexte.
         # La compaction utilise TOUJOURS le petit modèle (HARNESS_SUMMARY_MODEL),
         # jamais le modèle principal — sinon chaque compaction coûterait cher.
-        summary_model = MistralModel(self.cfg, model=self.cfg.summary_model)
+        summary_model = MistralModel(
+            self.cfg, model=self.cfg.summary_model, effort="low"
+        )
         compact_if_needed(self.cfg, conv, summary_model)
 
         while True:
