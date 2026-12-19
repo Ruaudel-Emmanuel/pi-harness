@@ -5,6 +5,7 @@ faire UN appel de completion à l'API Mistral, avec ou sans outils.
 Tout le reste du harness s'appuie uniquement sur cette fonction.
 """
 import json
+import os
 import urllib.error
 import urllib.request
 from typing import Any
@@ -32,6 +33,45 @@ def http_post_json(url: str, payload: dict[str, Any], headers: dict[str, str], t
         raise ModelError(f"HTTP {e.code}: {body}") from e
     except urllib.error.URLError as e:
         raise ModelError(f"Erreur réseau : {e.reason}") from e
+
+
+def sanitize_message(message: dict[str, Any]) -> dict[str, Any]:
+    """Retire le raisonnement interne du message assistant (patch 2026-12-19).
+
+    Mistral 5 (reasoning_effort) peut renvoyer :
+      - une clé `thinking` (blocs de raisonnement) à côté de `content` ;
+      - un `content` en LISTE de blocs typés, dont des blocs `thinking`
+        (ex. {"type": "thinking", "thinking": [...]}) que le harness
+        affichait jusque-là tels quels dans les réponses finales
+        (fuite observée dans les rapports Telegram du worker de nuit).
+
+    Ce filtre :
+      1. supprime la clé `thinking` du message ;
+      2. si `content` est une liste, en extrait uniquement le texte des
+         blocs (`text` / `content`), en ignorant les blocs `thinking` ;
+      3. ne touche pas aux `tool_calls`.
+
+    Comportement préservé : si `HARNESS_KEEP_THINKING=1` (debug),
+    le message est renvoyé intact.
+    """
+    if os.environ.get("HARNESS_KEEP_THINKING") == "1":
+        return message
+    msg = dict(message)
+    if "thinking" in msg:
+        msg.pop("thinking", None)
+    content = msg.get("content")
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "thinking":
+                continue  # bloc de raisonnement : jamais affiché
+            text = block.get("text") or block.get("content") or ""
+            if isinstance(text, str) and text:
+                parts.append(text)
+        msg["content"] = "\n".join(parts)
+    return msg
 
 
 class MistralModel:
@@ -67,9 +107,11 @@ class MistralModel:
         tools: list[dict[str, Any]] | None = None,
         temperature: float | None = None,
     ) -> dict[str, Any]:
-        """Appelle l'API et renvoie le message assistant brut.
+        """Appelle l'API et renvoie le message assistant brut, sans thinking.
 
         Le message contient soit `content`, soit `tool_calls`, soit les deux.
+        Les blocs de raisonnement (thinking) sont retirés par
+        `sanitize_message` pour ne jamais fuiter dans les réponses.
         """
         payload: dict[str, Any] = {
             "model": self.model,
@@ -93,4 +135,4 @@ class MistralModel:
             headers={"Authorization": f"Bearer {self.cfg.api_key}"},
             timeout=self.cfg.request_timeout,
         )
-        return data["choices"][0]["message"]
+        return sanitize_message(data["choices"][0]["message"])
