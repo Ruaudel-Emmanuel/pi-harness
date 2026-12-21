@@ -173,6 +173,14 @@ class Config:
         self.ui_lab_dir: str = os.environ.get("HARNESS_UI_LAB_DIR", "/home/ubuntu/ui-lab")
         self.web_get_allowed_hosts: str = os.environ.get("HARNESS_WEB_GET_ALLOWED_HOSTS", "")
 
+        # --- Headroom : compression locale du contexte (optionnel, 21/12/2026) HEADROOM-PATCH-20261221 ---
+        self.headroom: bool = os.environ.get("HARNESS_HEADROOM", "0") == "1"
+        self.headroom_venv: str = os.environ.get("HARNESS_HEADROOM_VENV", "/opt/headroom-venv")
+        self.headroom_min_chars: int = int(os.environ.get("HARNESS_HEADROOM_MIN_CHARS", "8000"))
+        self.headroom_ccr_dir: Path = Path(
+            os.environ.get("HARNESS_HEADROOM_CCR_DIR", str(base / "ccr"))
+        )
+
         for d in (self.home, self.conversations_dir):
             d.mkdir(parents=True, exist_ok=True)
 

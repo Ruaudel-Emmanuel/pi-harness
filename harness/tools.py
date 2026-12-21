@@ -209,6 +209,26 @@ class ToolRegistry:
             },
             self._tool_web_get,
         )
+        # --- Headroom (optionnel, 21/12/2026) : outil de récupération CCR HEADROOM-PATCH-20261221 ---
+        try:
+            from .headroom import headroom_enabled, headroom_retrieve
+            if headroom_enabled(self.cfg):
+                self.register(
+                    "headroom_retrieve",
+                    "Récupère le contenu ORIGINAL d'un bloc compressé par headroom "
+                    "(référence ccr://... affichée dans le bloc compressé). "
+                    "Lecture seule du store CCR local.",
+                    {
+                        "type": "object",
+                        "properties": {
+                            "ref": {"type": "string", "description": "marqueur CCR, ex: ccr://a1b2c3"},
+                        },
+                        "required": ["ref"],
+                    },
+                    lambda args: headroom_retrieve(self.cfg, args["ref"]),
+                )
+        except Exception:
+            pass  # headroom absent : le harness reste 100 % stdlib
         self._turn_done = False
 
     def _tool_ui_search(self, args: dict[str, Any]) -> str:

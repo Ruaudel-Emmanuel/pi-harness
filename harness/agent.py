@@ -21,6 +21,7 @@ from .hooks import Hooks
 from .model import MistralModel
 from .subagents import SubAgentRunner
 from .tools import ToolRegistry
+from .headroom import headroom_compress  # HEADROOM-PATCH-20261221
 
 
 class Agent:
@@ -101,6 +102,12 @@ class Agent:
 
         while True:
             messages = build_context_messages(self.cfg, conv)
+            # Headroom (optionnel) : compression locale avant l'appel API. HEADROOM-PATCH-20261221
+            messages, hr = headroom_compress(self.cfg, messages, self.model.model)
+            if hr:
+                self.hooks._log("headroom", hr)
+                self.echo(f"  ├─ 🗜 headroom : -{hr.get('tokens_saved')} tok "
+                        f"({hr.get('tokens_before')}→{hr.get('tokens_after')})", style="dim")
             assistant_msg = self.model.chat(messages, tools=self.tools.schemas())
             conv.add_assistant(assistant_msg)
 
