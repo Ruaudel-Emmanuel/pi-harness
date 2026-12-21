@@ -43,7 +43,11 @@ class TestRegistry(unittest.TestCase):
     def test_outils_de_base_enregistres(self):
         noms = {s["function"]["name"] for s in self.reg.schemas()}
         self.assertEqual(
-            noms, {"execute_command", "read_file", "write_file", "list_dir", "end_turn"}
+            noms,
+            {
+                "execute_command", "read_file", "write_file", "list_dir", "end_turn",
+                "query_db", "ui_search", "n8n_api", "web_get",
+            },
         )
 
     def test_outil_inconnu_renvoie_erreur_sans_crash(self):
